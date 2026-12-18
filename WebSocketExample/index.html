@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat</title>
+</head>
+
+<body>
+    <div>
+        <input type="text" placeholder="Username" id="userNameInput">
+        <select id="roomSelect">
+            <option value="">Global</option>
+            <option value="Room1">Room1</option>
+            <option value="Room2">Room2</option>
+        </select>
+        <button id="connectionButton" onclick="connect()">Connect</button>
+    </div>
+    <div id="chatBox"></div>
+    <div>
+        <input type="text" placeholder="Enter message" id="messageInput" disabled>
+        <button id="sendButton" onclick="sendMessage()" disabled>Send message</button>
+    </div>
+
+    <script>
+        let socket;
+        const usernameInput = document.getElementById("userNameInput");
+        const roomSelect = document.getElementById("roomSelect");
+        const connectionButton = document.getElementById("connectionButton");
+        const chatBox = document.getElementById("chatBox");
+        const messageInput = document.getElementById("messageInput");
+        const sendButton = document.getElementById("sendButton");
+
+        function connect() {
+            const username = usernameInput.value || "user";
+            const roomName = roomSelect.value; // "" -> глобально
+            const wsUrl = `ws://localhost:5292/api/chat/ws?username=${encodeURIComponent(username)}&roomName=${encodeURIComponent(roomName)}`;
+
+            socket = new WebSocket(wsUrl);
+
+            socket.onopen = () => {
+                appendMessage("[System]: Connect to server!", "#888");
+                messageInput.disabled = false;
+                sendButton.disabled = false;
+                connectionButton.disabled = true;
+                roomSelect.disabled = true;
+            };
+
+            socket.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    appendMessage(`[${data.room}] ${data.message}`, data.color);
+                } catch {
+                    appendMessage(event.data, "#000");
+                }
+            };
+
+            socket.onclose = () => {
+                appendMessage("[System] Connection is ended", "#888");
+                messageInput.disabled = true;
+                sendButton.disabled = true;
+                connectionButton.disabled = false;
+                roomSelect.disabled = false;
+            };
+        }
+
+        function sendMessage() {
+            const text = messageInput.value.trim();
+            if (text && socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(text);
+                messageInput.value = "";
+            }
+        }
+
+        function appendMessage(text, color) {
+            const p = document.createElement('p');
+            p.style.margin = "5px 0";
+            p.style.color = color || "#000";
+            p.innerText = text;
+            chatBox.appendChild(p);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+    </script>
+</body>
+
+</html>
